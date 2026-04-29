@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>防护原理实验室 - 时间·距离·屏蔽</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Microsoft YaHei', sans-serif;
+            background: #0d1117;
+            color: #c9d1d9;
+            min-height: 100vh;
+        }
+
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+        /* 头部 */
+        header {
+            text-align: center;
+            padding: 30px 20px;
+            background: linear-gradient(180deg, rgba(13,17,23,0.9) 0%, rgba(13,17,23,0) 100%);
+            position: sticky; top: 0; z-index: 100;
+        }
+        .lab-title {
+            font-size: 2.5em;
+            background: linear-gradient(90deg, #58a6ff, #a371f7, #3fb950);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+        .lab-subtitle { color: #8b949e; font-size: 1.1em; }
+
+        /* 导航标签 */
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 30px 0;
+            flex-wrap: wrap;
+        }
+        .nav-tab {
+            padding: 12px 30px;
+            background: rgba(48,54,61,0.6);
+            border: 2px solid #30363d;
+            border-radius: 25px;
+            color: #8b949e;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 1em;
+        }
+        .nav-tab:hover {
+            border-color: #58a6ff;
+            color: #58a6ff;
+        }
+        .nav-tab.active {
+            background: rgba(88,166,255,0.15);
+            border-color: #58a6ff;
+            color: #58a6ff;
+        }
+        .nav-tab.completed {
+            border-color: #3fb950;
+            color: #3fb950;
+        }
+
+        /* 实验区 */
+        .experiment-area {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+        .experiment-area.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-title {
+            font-size: 1.8em;
+            color: #58a6ff;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .section-desc {
+            color: #8b949e;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        /* 模拟画布 */
+        .sim-canvas {
+            background: #161b22;
+            border: 2px solid #30363d;
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            position: relative;
+            min-height: 400px;
+        }
+
+        /* 放射源 */
+        .radiation-source {
+            position: absolute;
+            width: 80px; height: 80px;
+            background: radial-gradient(circle, #ff7b00, #ff3300);
+            border-radius: 50%;
+            box-shadow: 0 0 40px rgba(255,100,0,0.5), 0 0 80px rgba(255,50,0,0.3);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2em;
+            animation: sourcePulse 2s infinite alternate;
+            z-index: 10;
+        }
+        @keyframes sourcePulse {
+            from { box-shadow: 0 0 30px rgba(255,100,0,0.5); }
+            to { box-shadow: 0 0 50px rgba(255,100,0,0.8), 0 0 100px rgba(255,50,0,0.4); }
+        }
+
+        /* 射线粒子 */
+        .ray-particle {
+            position: absolute;
+            width: 4px; height: 4px;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .ray-alpha { background: #ff006e; box-shadow: 0 0 6px #ff006e; }
+        .ray-beta { background: #00d4ff; box-shadow: 0 0 6px #00d4ff; }
+        .ray-gamma { background: #00ff88; box-shadow: 0 0 6px #00ff88; }
+
+        /* 人体模型 - 增强版 */
+        .human-figure {
+            position: absolute;
+            width: 80px;
+            text-align: center;
+            z-index: 5;
+            transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .human-figure .body {
+            font-size: 3em;
+            filter: drop-shadow(0 0 10px rgba(88,166,255,0.3));
+            transition: all 0.3s ease;
+            display: inline-block;
+        }
+        /* 人物表情状态 */
+        .human-figure.state-relaxed .body {
+            filter: drop-shadow(0 0 15px rgba(100,255,100,0.4));
+            transform: scale(1) rotate(0deg);
+        }
+        .human-figure.state-cautious .body {
+            filter: drop-shadow(0 0 12px rgba(255,200,100,0.4));
+            transform: scale(0.95) rotate(-2deg);
+        }
+        .human-figure.state-worried .body {
+            filter: drop-shadow(0 0 10px rgba(255,150,50,0.5));
+            transform: scale(0.9) rotate(-5deg);
+            animation: worriedShake 0.5s ease-in-out infinite alternate;
+        }
+        .human-figure.state-scared .body {
+            filter: drop-shadow(0 0 20px rgba(255,50,50,0.6));
+            transform: scale(0.85) rotate(-8deg);
+            animation: scaredShake 0.3s ease-in-out infinite;
+        }
+        .human-figure.state-terrified .body {
+            filter: drop-shadow(0 0 30px rgba(255,0,0,0.8));
+            transform: scale(0.8) rotate(-12deg);
+            animation: terrifiedShake 0.15s ease-in-out infinite;
+        }
+        @keyframes worriedShake {
+            from { transform: scale(0.9) rotate(-5deg) translateX(0); }
+            to { transform: scale(0.9) rotate(-3deg) translateX(3px); }
+        }
+        @keyframes scaredShake {
+            0%, 100% { transform: scale(0.85) rotate(-8deg) translateX(0); }
+            25% { transform: scale(0.85) rotate(-6deg) translateX(-3px); }
+            75% { transform: scale(0.85) rotate(-10deg) translateX(3px); }
+        }
+        @keyframes terrifiedShake {
+            0%, 100% { transform: scale(0.8) rotate(-12deg) translate(0, 0); }
+            25% { transform: scale(0.8) rotate(-10deg) translate(-2px, 2px); }
+            50% { transform: scale(0.8) rotate(-14deg) translate(2px, -2px); }
+            75% { transform: scale(0.8) rotate(-11deg) translate(-1px, 1px); }
+        }
+
+        /* 人物姿态指示器 */
+        .human-posture {
+            position: absolute;
+            bottom: -25px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.7em;
+            white-space: nowrap;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: rgba(0,0,0,0.6);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .human-figure:hover .human-posture {
+            opacity: 1;
+        }
+
+        /* 表情气泡 */
+        .emotion-bubble {
+            position: absolute;
+            top: -35px;
+            left: 50%;
+            transform: translateX(-50%) scale(0);
+            background: rgba(255,255,255,0.95);
+            color: #333;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.85em;
+            white-space: nowrap;
+            transition: all 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            pointer-events: none;
+        }
+        .emotion-bubble::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 6px 6px 0;
+            border-style: solid;
+            border-color: rgba(255,255,255,0.95) transparent transparent;
+        }
+        .emotion-bubble.show {
+            transform: translateX(-50%) scale(1);
+        }
+
+        /* 辐射影响视觉效果 */
+        .radiation-glow {
+            position: absolute;
+            inset: -20px;
+            border-radius: 50%;
+            opacity: 0;
+            transition: all 0.5s;
+            pointer-events: none;
+        }
+        .radiation-glow.level1 {
+            opacity: 0.3;
+            background: radial-gradient(circle, rgba(255,200,100,0.3), transparent 70%);
+        }
+        .radiation-glow.level2 {
+            opacity: 0.5;
+            background: radial-gradient(circle, rgba(255,150,50,0.4), transparent 70%);
+        }
+        .radiation-glow.level3 {
+            opacity: 0.7;
+            background: radial-gradient(circle, rgba(255,100,50,0.5), transparent 70%);
+        }
+        .radiation-glow.level4 {
+            opacity: 0.9;
+            background: radial-gradient(circle, rgba(255,50,50,0.6), transparent 70%);
+            animation: dangerPulse 0.5s infinite alternate;
+        }
+        @keyframes dangerPulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+
+        /* 剂量徽章 */
+        .human-figure .dose-badge {
+            background: rgba(255,50,50,0.8);
+            color: #fff;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            margin-top: 8px;
+            white-space: nowrap;
+            transition: all 0.3s ease;
+            font-weight: bold;
+        }
+        .human-figure .dose-badge.safe {
+            background: linear-gradient(135deg, rgba(50,200,50,0.9), rgba(100,255,100,0.9));
+            box-shadow: 0 0 10px rgba(50,200,50,0.4);
+        }
+        .human-figure .dose-badge.warning {
+            background: linear-gradient(135deg, rgba(255,200,50,0.9), rgba(255,180,0,0.9));
+            color: #000;
+            box-shadow: 0 0 10px rgba(255,200,50,0.4);
+            animation: warningPulse 1s infinite alternate;
+        }
+        .human-figure .dose-badge.danger {
+            background: linear-gradient(135deg, rgba(255,50,50,0.9), rgba(255,100,50,0.9));
+            box-shadow: 0 0 15px rgba(255,50,50,0.6);
+            animation: dangerPulse 0.5s infinite alternate;
+        }
+        @keyframes warningPulse {
+            from { box-shadow: 0 0 5px rgba(255,200,50,0.4); }
+            to { box-shadow: 0 0 15px rgba(255,200,50,0.8); }
+        }
+
+        /* 屏蔽材料 */
+        .shield-material {
+            position: absolute;
+            border-radius: 5px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.5em;
+            transition: all 0.3s;
+        }
+        .shield-paper {
+            background: rgba(255,255,255,0.3);
+            border: 2px solid rgba(255,255,255,0.5);
+        }
+        .shield-aluminum {
+            background: rgba(150,150,150,0.5);
+            border: 2px solid rgba(200,200,200,0.7);
+        }
+        .shield-lead {
+            background: rgba(60,60,80,0.7);
+            border: 2px solid rgba(100,100,120,0.9);
+        }
+
+        /* 控制面板 */
+        .control-panel {
+            background: #161b22;
+            border: 2px solid #30363d;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+        .control-group {
+            margin-bottom: 20px;
+        }
+        .control-label {
+            display: flex; justify-content: space-between;
+            margin-bottom: 10px; color: #8b949e;
+        }
+        .control-value {
+            color: #58a6ff; font-weight: bold;
+        }
+
+        /* 滑块 */
+        input[type="range"] {
+            width: 100%; height: 8px;
+            -webkit-appearance: none;
+            background: #30363d;
+            border-radius: 4px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 24px; height: 24px;
+            background: #58a6ff;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(88,166,255,0.5);
+        }
+
+        /* 按钮组 */
+        .btn-group {
+            display: flex; gap: 10px; flex-wrap: wrap;
+            margin-top: 15px;
+        }
+        .btn {
+            padding: 10px 25px;
+            border-radius: 8px;
+            border: 2px solid #30363d;
+            background: rgba(48,54,61,0.6);
+            color: #c9d1d9;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.95em;
+        }
+        .btn:hover {
+            border-color: #58a6ff;
+            color: #58a6ff;
+        }
+        .btn.active {
+            background: rgba(88,166,255,0.2);
+            border-color: #58a6ff;
+            color: #58a6ff;
+        }
+        .btn-primary {
+            background: linear-gradient(45deg, #238636, #2ea043);
+            border-color: #238636;
+            color: #fff;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(45deg, #2ea043, #3fb950);
+            box-shadow: 0 0 15px rgba(47,160,67,0.4);
+        }
+
+        /* 数据面板 */
+        .data-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .data-card {
+            background: rgba(22,27,34,0.8);
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+        }
+        .data-label { color: #8b949e; font-size: 0.9em; margin-bottom: 8px; }
+        .data-value {
+            font-size: 2em; font-weight: bold;
+            color: #58a6ff;
+        }
+        .data-unit { color: #8b949e; font-size: 0.8em; }
+
+        /* 公式展示 */
+        .formula-box {
+            background: rgba(88,166,255,0.05);
+            border: 1px solid rgba(88,166,255,0.3);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+        .formula {
+            font-size: 1.5em;
+            color: #58a6ff;
+            font-family: 'Courier New', monospace;
+            margin: 10px 0;
+        }
+        .formula-desc {
+            color: #8b949e;
+            font-size: 0.9em;
+        }
+
+        /* 知识卡片 */
+        .knowledge-card {
+            background: rgba(22,27,34,0.8);
+            border-left: 4px solid #58a6ff;
+            border-radius: 0 10px 10px 0;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .knowledge-card h4 {
+            color: #58a6ff;
+            margin-bottom: 10px;
+        }
+        .knowledge-card p {
+            color: #8b949e;
+            line-height: 1.6;
+        }
+
+        /* 挑战区 */
+        .challenge-area {
+            background: linear-gradient(135deg, rgba(88,166,255,0.05), rgba(163,113,247,0.05));
+            border: 2px solid rgba(88,166,255,0.3);
+            border-radius: 15px;
+            padding: 30px;
+            margin-top: 30px;
+        }
+        .challenge-title {
+            font-size: 1.5em;
+            color: #a371f7;
+            margin-bottom: 15px;
+        }
+        .challenge-desc {
+            color: #8b949e;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        /* 场景选择卡片 */
+        .scenario-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .scenario-card {
+            background: rgba(22,27,34,0.8);
+            border: 2px solid #30363d;
+            border-radius: 15px;
+            padding: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .scenario-card:hover {
+            border-color: #58a6ff;
+            transform: translateY(-3px);
+        }
+        .scenario-card.selected {
+            border-color: #58a6ff;
+            background: rgba(88,166,255,0.1);
+        }
+        .scenario-icon { font-size: 2.5em; margin-bottom: 15px; }
+        .scenario-name { font-size: 1.2em; color: #58a6ff; margin-bottom: 10px; }
+        .scenario-info { color: #8b949e; font-size: 0.9em; line-height: 1.5; }
+
+        /* 结果反馈 */
+        .result-feedback {
+            display: none;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        .result-feedback.show { display: block; animation: slideIn 0.3s ease; }
+        .result-feedback.correct {
+            background: rgba(47,160,67,0.1);
+            border: 1px solid #3fb950;
+        }
+        .result-feedback.wrong {
+            background: rgba(255,50,50,0.1);
+            border: 1px solid #ff4444;
+        }
+        .result-feedback h4 { margin-bottom: 10px; }
+        .result-feedback.correct h4 { color: #3fb950; }
+        .result-feedback.wrong h4 { color: #ff4444; }
+
+        /* 进度指示 */
+        .progress-track {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+            position: relative;
+        }
+        .progress-track::before {
+            content: '';
+            position: absolute;
+            top: 15px; left: 10%; right: 10%;
+            height: 2px;
+            background: #30363d;
+            z-index: 0;
+        }
+        .progress-step {
+            display: flex; flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+            z-index: 1;
+        }
+        .step-dot {
+            width: 30px; height: 30px;
+            border-radius: 50%;
+            background: #30363d;
+            border: 2px solid #30363d;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.8em;
+            transition: all 0.3s;
+        }
+        .step-dot.active {
+            background: #58a6ff;
+            border-color: #58a6ff;
+            box-shadow: 0 0 15px rgba(88,166,255,0.5);
+        }
+        .step-dot.completed {
+            background: #3fb950;
+            border-color: #3fb950;
+        }
+        .step-label { font-size: 0.8em; color: #8b949e; }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .lab-title { font-size: 1.8em; }
+            .sim-canvas { min-height: 300px; padding: 15px; }
+            .nav-tab { padding: 8px 20px; font-size: 0.9em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1 class="lab-title">防护原理实验室</h1>
+            <p class="lab-subtitle">掌握时间·距离·屏蔽三大防护原则</p>
+        </header>
+
+        <!-- 进度追踪 -->
+        <div class="progress-track">
+            <div class="progress-step">
+                <div class="step-dot active" id="step1">1</div>
+                <span class="step-label">时间防护</span>
+            </div>
+            <div class="progress-step">
+                <div class="step-dot" id="step2">2</div>
+                <span class="step-label">距离防护</span>
+            </div>
+            <div class="progress-step">
+                <div class="step-dot" id="step3">3</div>
+                <span class="step-label">屏蔽防护</span>
+            </div>
+            <div class="progress-step">
+                <div class="step-dot" id="step4">4</div>
+                <span class="step-label">综合应用</span>
+            </div>
+        </div>
+
+        <!-- 导航 -->
+        <div class="nav-tabs">
+            <button class="nav-tab active" onclick="switchTab(1)" id="tab1">⏱️ 时间防护</button>
+            <button class="nav-tab" onclick="switchTab(2)" id="tab2">📏 距离防护</button>
+            <button class="nav-tab" onclick="switchTab(3)" id="tab3">🛡️ 屏蔽防护</button>
+            <button class="nav-tab" onclick="switchTab(4)" id="tab4">🎯 综合挑战</button>
+        </div>
+
+        <!-- 时间防护 -->
+        <div class="experiment-area active" id="area1">
+            <h2 class="section-title">⏱️ 时间防护</h2>
+            <p class="section-desc">照射剂量与受照时间成正比。通过控制接触时间，可以有效降低受照剂量。</p>
+
+            <div class="data-panel">
+                <div class="data-card">
+                    <div class="data-label">受照时间</div>
+                    <div class="data-value" id="timeValue">30</div>
+                    <div class="data-unit">分钟</div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">剂量率</div>
+                    <div class="data-value" id="rateValue">10</div>
+                    <div class="data-unit">μSv/h</div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">累积剂量</div>
+                    <div class="data-value" id="doseValue">5</div>
+                    <div class="data-unit">μSv</div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">安全状态</div>
+                    <div class="data-value" id="safetyValue" style="color: #3fb950;">安全</div>
+                    <div class="data-unit" id="safetyLimit">年限值: 20%</div>
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="formula">D = Ḋ × t</div>
+                <div class="formula-desc">累积剂量 = 剂量率 × 时间</div>
+            </div>
+
+            <div class="sim-canvas" id="timeSim" style="height: 300px;">
+                <div class="radiation-source" style="left: 50px; top: 50%;">☢️</div>
+                <div class="human-figure state-relaxed" id="timeHuman" style="left: 200px; top: 40%;">
+                    <div class="radiation-glow" id="timeGlow"></div>
+                    <div class="emotion-bubble" id="timeBubble">😊 感觉很安全</div>
+                    <div class="body">🧑</div>
+                    <div class="dose-badge safe" id="timeBadge">5 μSv</div>
+                    <div class="human-posture">姿态：放松站立</div>
+                </div>
+                <canvas id="timeCanvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;"></canvas>
+            </div>
+
+            <div class="control-panel">
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>操作时间</span>
+                        <span class="control-value" id="timeSliderVal">30 分钟</span>
+                    </div>
+                    <input type="range" min="1" max="120" value="30" id="timeSlider" oninput="updateTimeSim()">
+                </div>
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>放射源强度（剂量率）</span>
+                        <span class="control-value" id="rateSliderVal">10 μSv/h</span>
+                    </div>
+                    <input type="range" min="1" max="100" value="10" id="rateSlider" oninput="updateTimeSim()">
+                </div>
+                <div class="btn-group">
+                    <button class="btn" onclick="setTime(5)">5分钟</button>
+                    <button class="btn" onclick="setTime(15)">15分钟</button>
+                    <button class="btn active" onclick="setTime(30)">30分钟</button>
+                    <button class="btn" onclick="setTime(60)">1小时</button>
+                </div>
+            </div>
+
+            <div class="knowledge-card">
+                <h4>💡 核心原理</h4>
+                <p>时间防护是最简单直接的防护方法。在辐射场中停留的时间越短，接受的剂量就越少。实际操作中，应做好充分准备，熟练操作技能，尽量缩短在辐射区域的停留时间。例如：年剂量限值为20 mSv，如果某处剂量率为10 μSv/h，则每年最多可停留2000小时。</p>
+            </div>
+        </div>
+
+        <!-- 距离防护 -->
+        <div class="experiment-area" id="area2">
+            <h2 class="section-title">📏 距离防护</h2>
+            <p class="section-desc">对于点状放射源，剂量率与距离的平方成反比。增加距离是最经济有效的防护方法。</p>
+
+            <div class="data-panel">
+                <div class="data-card">
+                    <div class="data-label">距离</div>
+                    <div class="data-value" id="distValue">1</div>
+                    <div class="data-unit">米</div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">1米处剂量率</div>
+                    <div class="data-value">100</div>
+                    <div class="data-unit">μSv/h</div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">当前剂量率</div>
+                    <div class="data-value" id="distDoseRate">100</div>
+                    <div class="data-unit">μSv/h</div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">剂量降低倍数</div>
+                    <div class="data-value" id="distReduce">1</div>
+                    <div class="data-unit">倍</div>
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="formula">Ḋ₁ / Ḋ₂ = (d₂ / d₁)²</div>
+                <div class="formula-desc">剂量率与距离平方成反比：距离增加2倍，剂量率降至1/4</div>
+            </div>
+
+            <div class="sim-canvas" id="distSim" style="height: 350px;">
+                <div class="radiation-source" style="left: 50px; top: 50%;">☢️</div>
+                <div class="human-figure state-cautious" id="distHuman" style="left: 200px; top: 40%;">
+                    <div class="radiation-glow" id="distGlow"></div>
+                    <div class="emotion-bubble" id="distBubble">😐 保持警惕</div>
+                    <div class="body">🧑</div>
+                    <div class="dose-badge safe" id="distBadge">100 μSv/h</div>
+                    <div class="human-posture">姿态：谨慎观察</div>
+                </div>
+                <div id="distMarkers" style="position: absolute; bottom: 20px; left: 50px; right: 50px; height: 30px;"></div>
+                <canvas id="distCanvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;"></canvas>
+            </div>
+
+            <div class="control-panel">
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>与放射源的距离</span>
+                        <span class="control-value" id="distSliderVal">1.0 米</span>
+                    </div>
+                    <input type="range" min="0.5" max="5" step="0.1" value="1" id="distSlider" oninput="updateDistSim()">
+                </div>
+                <div class="btn-group">
+                    <button class="btn" onclick="setDist(0.5)">0.5米</button>
+                    <button class="btn active" onclick="setDist(1)">1米</button>
+                    <button class="btn" onclick="setDist(2)">2米</button>
+                    <button class="btn" onclick="setDist(3)">3米</button>
+                    <button class="btn" onclick="setDist(5)">5米</button>
+                </div>
+            </div>
+
+            <div class="knowledge-card">
+                <h4>💡 核心原理</h4>
+                <p>距离防护基于平方反比定律。距离放射源1米处的剂量率为100 μSv/h，则2米处降至25 μSv/h（1/4），3米处降至11.1 μSv/h（1/9）。这就是为什么操作放射性物质时要使用长柄工具（镊子、钳子），尽量增加手与放射源的距离。</p>
+            </div>
+        </div>
+
+        <!-- 屏蔽防护 -->
+        <div class="experiment-area" id="area3">
+            <h2 class="section-title">🛡️ 屏蔽防护</h2>
+            <p class="section-desc">在人和放射源之间设置屏蔽材料，吸收或减弱射线强度。不同射线需要不同的屏蔽材料。</p>
+
+            <div class="data-panel">
+                <div class="data-card">
+                    <div class="data-label">射线类型</div>
+                    <div class="data-value" id="shieldRayType">γ</div>
+                    <div class="data-unit">射线</div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">屏蔽材料</div>
+                    <div class="data-value" id="shieldMaterial">铅</div>
+                    <div class="data-unit">材料</div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">材料厚度</div>
+                    <div class="data-value" id="shieldThickness">10</div>
+                    <div class="data-unit">mm</div>
+                </div>
+                <div class="data-card">
+                    <div class="data-label">减弱倍数</div>
+                    <div class="data-value" id="shieldReduce">1000</div>
+                    <div class="data-unit">倍</div>
+                </div>
+            </div>
+
+            <div class="formula-box">
+                <div class="formula">I = I₀ × e^(-μx)</div>
+                <div class="formula-desc">射线强度随屏蔽厚度指数衰减：μ为线性衰减系数，x为厚度</div>
+            </div>
+
+            <div class="sim-canvas" id="shieldSim" style="height: 400px;">
+                <div class="radiation-source" style="left: 30px; top: 30px;">☢️</div>
+                <div id="shieldBarrier" class="shield-material shield-lead" style="left: 150px; top: 20px; width: 20px; height: 360px;">⬛</div>
+                <div class="human-figure state-relaxed" id="shieldHuman" style="left: 300px; top: 40%;">
+                    <div class="radiation-glow" id="shieldGlow"></div>
+                    <div class="emotion-bubble" id="shieldBubble">😌 有防护很安心</div>
+                    <div class="body">🧑</div>
+                    <div class="dose-badge safe" id="shieldBadge">安全</div>
+                    <div class="human-posture">姿态：放松站立</div>
+                </div>
+                <canvas id="shieldCanvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%;"></canvas>
+            </div>
+
+            <div class="control-panel">
+                <div class="control-group">
+                    <div class="control-label">选择射线类型</div>
+                    <div class="btn-group">
+                        <button class="btn" onclick="setRayType('alpha')" id="btnAlpha">α射线</button>
+                        <button class="btn" onclick="setRayType('beta')" id="btnBeta">β射线</button>
+                        <button class="btn active" onclick="setRayType('gamma')" id="btnGamma">γ射线</button>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <div class="control-label">选择屏蔽材料</div>
+                    <div class="btn-group">
+                        <button class="btn" onclick="setShieldMat('paper')" id="btnPaper">📄 纸张</button>
+                        <button class="btn" onclick="setShieldMat('aluminum')" id="btnAluminum">🔩 铝板</button>
+                        <button class="btn active" onclick="setShieldMat('lead')" id="btnLead">⬛ 铅板</button>
+                        <button class="btn" onclick="setShieldMat('concrete')" id="btnConcrete">🧱 混凝土</button>
+                    </div>
+                </div>
+                <div class="control-group">
+                    <div class="control-label">
+                        <span>材料厚度</span>
+                        <span class="control-value" id="thickSliderVal">10 mm</span>
+                    </div>
+                    <input type="range" min="1" max="50" value="10" id="thickSlider" oninput="updateShieldSim()">
+                </div>
+            </div>
+
+            <div class="knowledge-card">
+                <h4>💡 核心原理</h4>
+                <p>不同射线需要不同的屏蔽材料：α射线一张纸就能阻挡；β射线需要铝板或有机玻璃（注意产生轫致辐射）；γ射线需要高密度材料如铅板或厚混凝土。屏蔽效果随厚度指数增加，半值层（HVL）是指将射线强度减半所需的厚度。</p>
+            </div>
+        </div>
+
+        <!-- 综合挑战 -->
+        <div class="experiment-area" id="area4">
+            <h2 class="section-title">🎯 综合应用挑战</h2>
+            <p class="section-desc">结合实际场景，自由调节时间、距离、屏蔽参数，系统将实时计算受照剂量并给出评价。找到最优防护组合！</p>
+
+            <!-- 场景一 -->
+            <div class="challenge-area">
+                <h3 class="challenge-title">场景一：核医学科药物分装</h3>
+                <p class="challenge-desc">
+                    你需要分装碘-131药物。基础剂量率：<span class="highlight">500 μSv/h @ 30cm</span>。请调节下方的操作参数，系统将实时计算你的受照剂量并给出安全评价。
+                </p>
+
+                <div class="control-panel">
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>⏱️ 操作时间</span>
+                            <span class="control-value" id="s1-timeVal">10 分钟</span>
+                        </div>
+                        <input type="range" min="1" max="60" value="10" id="s1-time" oninput="updateScenario(1)">
+                        <div style="display:flex; justify-content:space-between; font-size:0.75em; color:#666; margin-top:4px;">
+                            <span>1分钟（熟练）</span><span>60分钟（新手）</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>📏 操作距离</span>
+                            <span class="control-value" id="s1-distVal">30 cm</span>
+                        </div>
+                        <input type="range" min="10" max="100" value="30" id="s1-dist" oninput="updateScenario(1)">
+                        <div style="display:flex; justify-content:space-between; font-size:0.75em; color:#666; margin-top:4px;">
+                            <span>10cm（徒手）</span><span>100cm（长柄工具）</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>🛡️ 屏蔽措施</span>
+                            <span class="control-value" id="s1-shieldVal">无屏蔽</span>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn active" onclick="setScenarioShield(1, 'none')" id="s1-btn-none">无屏蔽</button>
+                            <button class="btn" onclick="setScenarioShield(1, 'glass')" id="s1-btn-glass">铅玻璃（减弱1/5）</button>
+                            <button class="btn" onclick="setScenarioShield(1, 'wall')" id="s1-btn-wall">铅砖墙（减弱1/20）</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="data-panel" style="margin-top:20px;">
+                    <div class="data-card">
+                        <div class="data-label">当前剂量率</div>
+                        <div class="data-value" id="s1-rate">500</div>
+                        <div class="data-unit">μSv/h</div>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-label">受照剂量</div>
+                        <div class="data-value" id="s1-dose">83</div>
+                        <div class="data-unit">μSv</div>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-label">年剂量占比</div>
+                        <div class="data-value" id="s1-percent">0.42</div>
+                        <div class="data-unit">%</div>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-label">安全评价</div>
+                        <div class="data-value" id="s1-eval" style="color:#ffaa00;">⚠️ 注意</div>
+                        <div class="data-unit" id="s1-eval-desc">建议增加距离</div>
+                    </div>
+                </div>
+
+                <div class="sim-canvas" style="height:200px; margin-top:20px;">
+                    <div class="radiation-source" style="left:40px; top:50%;">☢️</div>
+                    <div class="human-figure state-cautious" id="s1-human" style="left:200px; top:35%;">
+                        <div class="radiation-glow" id="s1-glow"></div>
+                        <div class="emotion-bubble show" id="s1-bubble">😐 保持警惕</div>
+                        <div class="body">🧑‍⚕️</div>
+                        <div class="dose-badge warning" id="s1-badge">83 μSv</div>
+                        <div class="human-posture">姿态：谨慎操作</div>
+                    </div>
+                    <div id="s1-shield-barrier" style="display:none; position:absolute; left:130px; top:20px; width:15px; height:160px; background:rgba(100,100,120,0.6); border:2px solid rgba(150,150,170,0.8); border-radius:3px;"></div>
+                </div>
+            </div>
+
+            <!-- 场景二 -->
+            <div class="challenge-area">
+                <h3 class="challenge-title">场景二：放射源泄漏应急回收</h3>
+                <p class="challenge-desc">
+                    实验室地面有一枚Cs-137放射源（γ射线）。基础剂量率：<span class="highlight">2000 μSv/h @ 1m</span>。你需要将其回收至铅罐。请设计你的处置方案。
+                </p>
+
+                <div class="control-panel">
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>⏱️ 处置时间</span>
+                            <span class="control-value" id="s2-timeVal">5 分钟</span>
+                        </div>
+                        <input type="range" min="0.5" max="30" step="0.5" value="5" id="s2-time" oninput="updateScenario(2)">
+                        <div style="display:flex; justify-content:space-between; font-size:0.75em; color:#666; margin-top:4px;">
+                            <span>30秒（极快）</span><span>30分钟（拖延）</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>📏 回收距离</span>
+                            <span class="control-value" id="s2-distVal">100 cm</span>
+                        </div>
+                        <input type="range" min="10" max="200" value="100" id="s2-dist" oninput="updateScenario(2)">
+                        <div style="display:flex; justify-content:space-between; font-size:0.75em; color:#666; margin-top:4px;">
+                            <span>10cm（徒手）</span><span>200cm（长杆）</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>🛡️ 个人防护</span>
+                            <span class="control-value" id="s2-shieldVal">无防护</span>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn active" onclick="setScenarioShield(2, 'none')" id="s2-btn-none">无防护</button>
+                            <button class="btn" onclick="setScenarioShield(2, 'apron')" id="s2-btn-apron">铅围裙（减弱1/2）</button>
+                            <button class="btn" onclick="setScenarioShield(2, 'suit')" id="s2-btn-suit">全套铅衣（减弱1/5）</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="data-panel" style="margin-top:20px;">
+                    <div class="data-card">
+                        <div class="data-label">当前剂量率</div>
+                        <div class="data-value" id="s2-rate">2000</div>
+                        <div class="data-unit">μSv/h</div>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-label">受照剂量</div>
+                        <div class="data-value" id="s2-dose">167</div>
+                        <div class="data-unit">μSv</div>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-label">年剂量占比</div>
+                        <div class="data-value" id="s2-percent">0.83</div>
+                        <div class="data-unit">%</div>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-label">安全评价</div>
+                        <div class="data-value" id="s2-eval" style="color:#ffaa00;">⚠️ 注意</div>
+                        <div class="data-unit" id="s2-eval-desc">建议穿戴防护</div>
+                    </div>
+                </div>
+
+                <div class="sim-canvas" style="height:200px; margin-top:20px;">
+                    <div class="radiation-source" style="left:40px; top:50%;">☢️</div>
+                    <div class="human-figure state-cautious" id="s2-human" style="left:250px; top:35%;">
+                        <div class="radiation-glow" id="s2-glow"></div>
+                        <div class="emotion-bubble show" id="s2-bubble">😐 保持警惕</div>
+                        <div class="body">🧑‍🔬</div>
+                        <div class="dose-badge warning" id="s2-badge">167 μSv</div>
+                        <div class="human-posture">姿态：谨慎操作</div>
+                    </div>
+                    <div id="s2-shield-barrier" style="display:none; position:absolute; left:180px; top:20px; width:20px; height:160px; background:rgba(80,80,100,0.5); border:2px solid rgba(120,120,150,0.7); border-radius:3px;"></div>
+                </div>
+            </div>
+
+            <!-- 场景三 -->
+            <div class="challenge-area">
+                <h3 class="challenge-title">场景三：工业探伤现场巡检</h3>
+                <p class="challenge-desc">
+                    你是一名放射防护员，需要巡检一台工业X射线探伤机。开机状态下基础剂量率：<span class="highlight">5000 μSv/h @ 1m</span>。请规划你的巡检方案。
+                </p>
+
+                <div class="control-panel">
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>⏱️ 巡检时间</span>
+                            <span class="control-value" id="s3-timeVal">2 分钟</span>
+                        </div>
+                        <input type="range" min="0.5" max="20" step="0.5" value="2" id="s3-time" oninput="updateScenario(3)">
+                        <div style="display:flex; justify-content:space-between; font-size:0.75em; color:#666; margin-top:4px;">
+                            <span>30秒（快速通过）</span><span>20分钟（滞留）</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>📏 观察距离</span>
+                            <span class="control-value" id="s3-distVal">200 cm</span>
+                        </div>
+                        <input type="range" min="50" max="500" value="200" id="s3-dist" oninput="updateScenario(3)">
+                        <div style="display:flex; justify-content:space-between; font-size:0.75em; color:#666; margin-top:4px;">
+                            <span>50cm（近距离）</span><span>500cm（远距离）</span>
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <div class="control-label">
+                            <span>🛡️ 屏蔽利用</span>
+                            <span class="control-value" id="s3-shieldVal">无屏蔽</span>
+                        </div>
+                        <div class="btn-group">
+                            <button class="btn active" onclick="setScenarioShield(3, 'none')" id="s3-btn-none">无屏蔽</button>
+                            <button class="btn" onclick="setScenarioShield(3, 'portable')" id="s3-btn-portable">移动铅屏风（减弱1/10）</button>
+                            <button class="btn" onclick="setScenarioShield(3, 'concrete')" id="s3-btn-concrete">混凝土墙后（减弱1/50）</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="data-panel" style="margin-top:20px;">
+                    <div class="data-card">
+                        <div class="data-label">当前剂量率</div>
+                        <div class="data-value" id="s3-rate">1250</div>
+                        <div class="data-unit">μSv/h</div>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-label">受照剂量</div>
+                        <div class="data-value" id="s3-dose">42</div>
+                        <div class="data-unit">μSv</div>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-label">年剂量占比</div>
+                        <div class="data-value" id="s3-percent">0.21</div>
+                        <div class="data-unit">%</div>
+                    </div>
+                    <div class="data-card">
+                        <div class="data-label">安全评价</div>
+                        <div class="data-value" id="s3-eval" style="color:#3fb950;">✅ 安全</div>
+                        <div class="data-unit" id="s3-eval-desc">符合ALARA原则</div>
+                    </div>
+                </div>
+
+                <div class="sim-canvas" style="height:200px; margin-top:20px;">
+                    <div class="radiation-source" style="left:40px; top:50%;">☢️</div>
+                    <div class="human-figure state-relaxed" id="s3-human" style="left:300px; top:35%;">
+                        <div class="radiation-glow" id="s3-glow"></div>
+                        <div class="emotion-bubble show" id="s3-bubble">😊 感觉很安全</div>
+                        <div class="body">👷</div>
+                        <div class="dose-badge safe" id="s3-badge">42 μSv</div>
+                        <div class="human-posture">姿态：放松巡检</div>
+                    </div>
+                    <div id="s3-shield-barrier" style="display:none; position:absolute; left:200px; top:20px; width:25px; height:160px; background:rgba(120,120,120,0.5); border:2px solid rgba(160,160,160,0.7); border-radius:3px;"></div>
+                </div>
+            </div>
+
+            <div class="knowledge-card">
+                <h4>📋 ALARA原则与评价标准</h4>
+                <p><strong>优秀（绿色）：</strong>年剂量占比 &lt; 1%，综合运用多种防护手段，剂量合理可行尽量低。<br>
+                <strong>注意（黄色）：</strong>年剂量占比 1%-10%，存在优化空间，建议增加距离或 shielding。<br>
+                <strong>警告（橙色）：</strong>年剂量占比 10%-50%，风险较高，必须改进防护措施。<br>
+                <strong>危险（红色）：</strong>年剂量占比 &gt; 50%，极度危险，立即停止操作！</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 当前标签
+        let currentTab = 1;
+
+        // 切换标签
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.nav-tab').forEach((t, i) => {
+                t.classList.toggle('active', i + 1 === tab);
+            });
+            document.querySelectorAll('.experiment-area').forEach((a, i) => {
+                a.classList.toggle('active', i + 1 === tab);
+            });
+            document.querySelectorAll('.step-dot').forEach((s, i) => {
+                if (i + 1 < tab) s.classList.add('completed');
+                else s.classList.remove('completed');
+                s.classList.toggle('active', i + 1 === tab);
+            });
+
+            // 初始化对应模拟
+            if (tab === 1) initTimeSim();
+            if (tab === 2) initDistSim();
+            if (tab === 3) initShieldSim();
+        }
+
+        // ========== 智能表情系统 ==========
+        const emotionData = {
+            relaxed: { emoji: '😊', text: '感觉很安全', posture: '放松站立', state: 'state-relaxed' },
+            cautious: { emoji: '😐', text: '保持警惕', posture: '谨慎观察', state: 'state-cautious' },
+            worried: { emoji: '😰', text: '有点担心...', posture: '微微后退', state: 'state-worried' },
+            scared: { emoji: '😨', text: '太危险了！', posture: '想要逃离', state: 'state-scared' },
+            terrified: { emoji: '😱', text: '快离开这里！', posture: '极度恐惧', state: 'state-terrified' }
+        };
+
+        function updateHumanEmotion(elementId, bubbleId, glowId, postureId, doseRate, type = 'rate') {
+            const figure = document.getElementById(elementId);
+            const bubble = document.getElementById(bubbleId);
+            const glow = document.getElementById(glowId);
+            const posture = figure?.querySelector('.human-posture');
+
+            if (!figure || !bubble) return;
+
+            let emotion = emotionData.relaxed;
+            let glowLevel = '';
+            let badgeClass = 'safe';
+
+            if (type === 'rate') {
+                // 基于剂量率判断
+                if (doseRate > 1000) {
+                    emotion = emotionData.terrified;
+                    glowLevel = 'level4';
+                    badgeClass = 'danger';
+                } else if (doseRate > 200) {
+                    emotion = emotionData.scared;
+                    glowLevel = 'level3';
+                    badgeClass = 'danger';
+                } else if (doseRate > 50) {
+                    emotion = emotionData.worried;
+                    glowLevel = 'level2';
+                    badgeClass = 'warning';
+                } else if (doseRate > 10) {
+                    emotion = emotionData.cautious;
+                    glowLevel = 'level1';
+                    badgeClass = 'safe';
+                }
+            } else if (type === 'percentage') {
+                // 基于年限百分比判断
+                if (doseRate > 50) {
+                    emotion = emotionData.terrified;
+                    glowLevel = 'level4';
+                    badgeClass = 'danger';
+                } else if (doseRate > 20) {
+                    emotion = emotionData.scared;
+                    glowLevel = 'level3';
+                    badgeClass = 'danger';
+                } else if (doseRate > 10) {
+                    emotion = emotionData.worried;
+                    glowLevel = 'level2';
+                    badgeClass = 'warning';
+                } else if (doseRate > 5) {
+                    emotion = emotionData.cautious;
+                    glowLevel = 'level1';
+                    badgeClass = 'safe';
+                }
+            } else if (type === 'shield') {
+                // 基于屏蔽效果判断
+                if (doseRate === 'none') {
+                    emotion = emotionData.scared;
+                    glowLevel = 'level3';
+                    badgeClass = 'danger';
+                } else if (doseRate === 'partial') {
+                    emotion = emotionData.worried;
+                    glowLevel = 'level2';
+                    badgeClass = 'warning';
+                } else {
+                    emotion = emotionData.relaxed;
+                    glowLevel = '';
+                    badgeClass = 'safe';
+                }
+            }
+
+            // 更新状态类
+            figure.className = 'human-figure ' + emotion.state;
+
+            // 更新气泡
+            bubble.textContent = emotion.emoji + ' ' + emotion.text;
+            bubble.classList.add('show');
+
+            // 更新光晕
+            if (glow) {
+                glow.className = 'radiation-glow ' + glowLevel;
+            }
+
+            // 更新姿态文字
+            if (posture) {
+                posture.textContent = '姿态：' + emotion.posture;
+            }
+
+            return badgeClass;
+        }
+
+        // ========== 时间防护模拟 ==========
+        function updateTimeSim() {
+            const time = parseInt(document.getElementById('timeSlider').value);
+            const rate = parseInt(document.getElementById('rateSlider').value);
+            const dose = (rate * time / 60).toFixed(1);
+
+            document.getElementById('timeValue').textContent = time;
+            document.getElementById('rateValue').textContent = rate;
+            document.getElementById('doseValue').textContent = dose;
+            document.getElementById('timeSliderVal').textContent = time + ' 分钟';
+            document.getElementById('rateSliderVal').textContent = rate + ' μSv/h';
+
+            const annualLimit = 20000; // 20 mSv = 20000 μSv
+            const percentage = (dose / annualLimit * 100).toFixed(2);
+            document.getElementById('safetyLimit').textContent = `年限值: ${percentage}%`;
+
+            const badge = document.getElementById('timeBadge');
+            const safety = document.getElementById('safetyValue');
+
+            // 使用智能表情系统
+            const badgeClass = updateHumanEmotion('timeHuman', 'timeBubble', 'timeGlow', null, parseFloat(percentage), 'percentage');
+
+            badge.className = 'dose-badge ' + badgeClass;
+            badge.textContent = dose + ' μSv';
+
+            if (percentage > 50) {
+                safety.textContent = '危险';
+                safety.style.color = '#ff4444';
+            } else if (percentage > 10) {
+                safety.textContent = '警告';
+                safety.style.color = '#ffaa00';
+            } else {
+                safety.textContent = '安全';
+                safety.style.color = '#3fb950';
+            }
+
+            drawTimeRays(time, rate);
+        }
+
+        function setTime(min) {
+            document.getElementById('timeSlider').value = min;
+            updateTimeSim();
+        }
+
+        function drawTimeRays(time, rate) {
+            const canvas = document.getElementById('timeCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const sourceX = 90;
+            const sourceY = canvas.height / 2;
+            const humanX = 230;
+            const humanY = canvas.height / 2;
+
+            // 根据时间和剂量率绘制射线密度
+            const rayCount = Math.min(rate * 2, 100);
+            const intensity = time / 120;
+
+            for (let i = 0; i < rayCount; i++) {
+                const angle = (Math.PI * 2 * i / rayCount) - Math.PI / 3;
+                const length = 80 + Math.random() * 60;
+                const endX = sourceX + Math.cos(angle) * length;
+                const endY = sourceY + Math.sin(angle) * length;
+
+                ctx.beginPath();
+                ctx.moveTo(sourceX, sourceY);
+                ctx.lineTo(endX, endY);
+                ctx.strokeStyle = `rgba(255, 100, 0, ${0.3 + intensity * 0.5})`;
+                ctx.lineWidth = 1 + intensity * 2;
+                ctx.stroke();
+            }
+        }
+
+        function initTimeSim() {
+            setTimeout(() => updateTimeSim(), 100);
+        }
+
+        // ========== 距离防护模拟 ==========
+        function updateDistSim() {
+            const dist = parseFloat(document.getElementById('distSlider').value);
+            const baseRate = 100; // 1米处的剂量率
+            const currentRate = (baseRate / (dist * dist)).toFixed(1);
+            const reduce = (1 / (dist * dist)).toFixed(3);
+
+            document.getElementById('distValue').textContent = dist;
+            document.getElementById('distDoseRate').textContent = currentRate;
+            document.getElementById('distReduce').textContent = (1/reduce).toFixed(1);
+            document.getElementById('distSliderVal').textContent = dist.toFixed(1) + ' 米';
+
+            // 移动人物
+            const human = document.getElementById('distHuman');
+            const minLeft = 100;
+            const maxLeft = Math.min(600, document.getElementById('distSim').offsetWidth - 100);
+            const left = minLeft + (dist - 0.5) / 4.5 * (maxLeft - minLeft);
+            human.style.left = left + 'px';
+
+            // 更新徽章和表情
+            const badge = document.getElementById('distBadge');
+            badge.textContent = currentRate + ' μSv/h';
+
+            // 使用智能表情系统
+            const badgeClass = updateHumanEmotion('distHuman', 'distBubble', 'distGlow', null, parseFloat(currentRate), 'rate');
+            badge.className = 'dose-badge ' + badgeClass;
+
+            drawDistRays(dist);
+        }
+
+        function setDist(d) {
+            document.getElementById('distSlider').value = d;
+            updateDistSim();
+        }
+
+        function drawDistRays(dist) {
+            const canvas = document.getElementById('distCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const sourceX = 90;
+            const sourceY = canvas.height / 2;
+
+            // 绘制距离标记
+            const markers = document.getElementById('distMarkers');
+            if (markers) {
+                markers.innerHTML = '';
+                for (let d = 0.5; d <= 5; d += 0.5) {
+                    const mark = document.createElement('div');
+                    mark.style.position = 'absolute';
+                    mark.style.left = ((d - 0.5) / 4.5 * 100) + '%';
+                    mark.style.bottom = '0';
+                    mark.style.color = '#666';
+                    mark.style.fontSize = '0.7em';
+                    mark.textContent = d + 'm';
+                    markers.appendChild(mark);
+                }
+            }
+
+            // 绘制射线（密度随距离降低）
+            const rayCount = Math.max(10, 80 / (dist * dist));
+            for (let i = 0; i < rayCount; i++) {
+                const angle = (Math.PI * 2 * i / rayCount) - Math.PI / 4;
+                const length = 50 + dist * 80;
+                const endX = sourceX + Math.cos(angle) * length;
+                const endY = sourceY + Math.sin(angle) * length;
+
+                ctx.beginPath();
+                ctx.moveTo(sourceX, sourceY);
+                ctx.lineTo(endX, endY);
+                ctx.strokeStyle = `rgba(0, 212, 255, ${0.4 / (dist * dist)})`;
+                ctx.lineWidth = 2 / dist;
+                ctx.stroke();
+            }
+        }
+
+        function initDistSim() {
+            setTimeout(() => updateDistSim(), 100);
+        }
+
+        // ========== 屏蔽防护模拟 ==========
+        let currentRay = 'gamma';
+        let currentShield = 'lead';
+
+        const shieldData = {
+            alpha: { name: 'α射线', paper: '✓', aluminum: '✓', lead: '✓', concrete: '✓', color: '#ff006e' },
+            beta: { name: 'β射线', paper: '✗', aluminum: '✓', lead: '✓', concrete: '✓', color: '#00d4ff' },
+            gamma: { name: 'γ射线', paper: '✗', aluminum: '✗', lead: '✓', concrete: '△', color: '#00ff88' }
+        };
+
+        const materialData = {
+            paper: { name: '纸张', density: '低', thickness: 1 },
+            aluminum: { name: '铝板', density: '中', thickness: 5 },
+            lead: { name: '铅板', density: '高', thickness: 10 },
+            concrete: { name: '混凝土', density: '高', thickness: 50 }
+        };
+
+        function setRayType(type) {
+            currentRay = type;
+            document.querySelectorAll('#area3 .btn-group:first-child .btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn' + type.charAt(0).toUpperCase() + type.slice(1)).classList.add('active');
+            document.getElementById('shieldRayType').textContent = type === 'alpha' ? 'α' : type === 'beta' ? 'β' : 'γ';
+            updateShieldSim();
+        }
+
+        function setShieldMat(mat) {
+            currentShield = mat;
+            document.querySelectorAll('#area3 .btn-group:nth-child(2) .btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn' + mat.charAt(0).toUpperCase() + mat.slice(1)).classList.add('active');
+            document.getElementById('shieldMaterial').textContent = materialData[mat].name;
+            updateShieldSim();
+        }
+
+        function updateShieldSim() {
+            const thickness = parseInt(document.getElementById('thickSlider').value);
+            document.getElementById('shieldThickness').textContent = thickness;
+            document.getElementById('thickSliderVal').textContent = thickness + ' mm';
+
+            // 更新屏蔽层显示
+            const barrier = document.getElementById('shieldBarrier');
+            const matData = materialData[currentShield];
+            barrier.className = 'shield-material shield-' + currentShield;
+            barrier.style.width = Math.max(10, thickness * 2) + 'px';
+            barrier.textContent = matData.name.charAt(0);
+
+            // 计算减弱效果
+            const canShield = shieldData[currentRay][currentShield];
+            const reduce = canShield === '✓' ? Math.pow(2, thickness / matData.thickness) : 1;
+            document.getElementById('shieldReduce').textContent = canShield === '✗' ? '1' : canShield === '△' ? Math.round(reduce / 10).toString() : Math.round(reduce).toString();
+
+            // 更新人物状态和表情
+            const badge = document.getElementById('shieldBadge');
+            let shieldStatus = 'safe';
+            let badgeText = '安全';
+
+            if (canShield === '✓' && reduce > 10) {
+                badgeText = '安全';
+                shieldStatus = 'safe';
+            } else if (canShield === '△') {
+                badgeText = '部分防护';
+                shieldStatus = 'partial';
+            } else {
+                badgeText = '无防护';
+                shieldStatus = 'none';
+            }
+
+            badge.textContent = badgeText;
+
+            // 使用智能表情系统
+            const badgeClass = updateHumanEmotion('shieldHuman', 'shieldBubble', 'shieldGlow', null, shieldStatus, 'shield');
+            badge.className = 'dose-badge ' + badgeClass;
+
+            drawShieldRays(canShield, reduce);
+        }
+
+        function drawShieldRays(canShield, reduce) {
+            const canvas = document.getElementById('shieldCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const sourceX = 70;
+            const sourceY = canvas.height / 2;
+            const barrierX = 160;
+            const barrierWidth = parseInt(document.getElementById('shieldBarrier').style.width) || 20;
+            const humanX = 320;
+
+            const color = shieldData[currentRay].color;
+            const rayCount = 30;
+
+            for (let i = 0; i < rayCount; i++) {
+                const angle = (Math.PI / 3 * i / rayCount) - Math.PI / 6;
+                const startY = sourceY + Math.sin(angle) * 30;
+
+                // 射线到屏蔽层
+                ctx.beginPath();
+                ctx.moveTo(sourceX, startY);
+                ctx.lineTo(barrierX, startY + Math.sin(angle) * (barrierX - sourceX) * 0.3);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.globalAlpha = 0.6;
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+
+                // 穿过屏蔽层后的射线
+                if (canShield === '✓' || (canShield === '△' && Math.random() > 0.5)) {
+                    const intensity = canShield === '✓' ? 1 / reduce : 0.5;
+                    ctx.beginPath();
+                    ctx.moveTo(barrierX + barrierWidth, startY + Math.sin(angle) * (barrierX + barrierWidth - sourceX) * 0.3);
+                    ctx.lineTo(humanX - 20, startY + Math.sin(angle) * (humanX - sourceX) * 0.3);
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = 2 * intensity;
+                    ctx.globalAlpha = intensity;
+                    ctx.stroke();
+                    ctx.globalAlpha = 1;
+                }
+            }
+        }
+
+        function initShieldSim() {
+            setTimeout(() => updateShieldSim(), 100);
+        }
+
+        // ========== 综合挑战 - 可调参数实验台 ==========
+        const scenarioConfig = {
+            1: { baseRate: 500, baseDist: 30, shieldFactors: { none: 1, glass: 5, wall: 20 } },
+            2: { baseRate: 2000, baseDist: 100, shieldFactors: { none: 1, apron: 2, suit: 5 } },
+            3: { baseRate: 5000, baseDist: 100, shieldFactors: { none: 1, portable: 10, concrete: 50 } }
+        };
+
+        const scenarioShieldState = { 1: 'none', 2: 'none', 3: 'none' };
+
+        function setScenarioShield(scenario, shield) {
+            scenarioShieldState[scenario] = shield;
+            // 更新按钮状态
+            document.querySelectorAll(`#s${scenario}-btn-none, #s${scenario}-btn-glass, #s${scenario}-btn-wall, #s${scenario}-btn-apron, #s${scenario}-btn-suit, #s${scenario}-btn-portable, #s${scenario}-btn-concrete`).forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.getElementById(`s${scenario}-btn-${shield}`).classList.add('active');
+
+            // 更新显示文本
+            const shieldNames = {
+                none: '无屏蔽', glass: '铅玻璃', wall: '铅砖墙',
+                apron: '铅围裙', suit: '全套铅衣',
+                portable: '移动铅屏风', concrete: '混凝土墙'
+            };
+            document.getElementById(`s${scenario}-shieldVal`).textContent = shieldNames[shield];
+
+            // 显示/隐藏屏蔽屏障
+            const barrier = document.getElementById(`s${scenario}-shield-barrier`);
+            if (barrier) {
+                barrier.style.display = shield === 'none' ? 'none' : 'block';
+            }
+
+            updateScenario(scenario);
+        }
+
+        function updateScenario(scenario) {
+            const config = scenarioConfig[scenario];
+            const time = parseFloat(document.getElementById(`s${scenario}-time`).value);
+            const dist = parseFloat(document.getElementById(`s${scenario}-dist`).value);
+            const shield = scenarioShieldState[scenario];
+            const shieldFactor = config.shieldFactors[shield];
+
+            // 计算剂量率（平方反比定律 + 屏蔽）
+            const rate = (config.baseRate * Math.pow(config.baseDist / dist, 2) / shieldFactor).toFixed(1);
+
+            // 计算受照剂量
+            const dose = (rate * time / 60).toFixed(1);
+
+            // 计算年剂量占比（年限值20mSv = 20000μSv）
+            const percent = (dose / 20000 * 100).toFixed(2);
+
+            // 更新显示
+            document.getElementById(`s${scenario}-timeVal`).textContent = time + ' 分钟';
+            document.getElementById(`s${scenario}-distVal`).textContent = dist + ' cm';
+            document.getElementById(`s${scenario}-rate`).textContent = rate;
+            document.getElementById(`s${scenario}-dose`).textContent = dose;
+            document.getElementById(`s${scenario}-percent`).textContent = percent;
+
+            // 更新人物位置（根据距离）
+            const human = document.getElementById(`s${scenario}-human`);
+            if (human) {
+                const minLeft = 120;
+                const maxLeft = 450;
+                const maxDist = parseFloat(document.getElementById(`s${scenario}-dist`).max);
+                const left = minLeft + (dist / maxDist) * (maxLeft - minLeft);
+                human.style.left = left + 'px';
+            }
+
+            // 评价逻辑 - 基于单次剂量和剂量率双重标准
+            const evalEl = document.getElementById(`s${scenario}-eval`);
+            const evalDesc = document.getElementById(`s${scenario}-eval-desc`);
+            let evalText = '';
+            let evalColor = '';
+            let evalDescText = '';
+            let emotionPercent = 0; // 用于表情系统的综合评分
+
+            // 单次剂量分级 (μSv)
+            // < 100: 优秀, 100-1000: 良好, 1000-5000: 注意, 5000-20000: 警告, > 20000: 危险
+            // 剂量率分级 (μSv/h)
+            // < 100: 安全, 100-1000: 注意, 1000-10000: 警告, > 10000: 危险
+
+            const doseNum = parseFloat(dose);
+            const rateNum = parseFloat(rate);
+
+            if (doseNum > 20000 || rateNum > 10000) {
+                evalText = '❌ 极度危险';
+                evalColor = '#ff0000';
+                evalDescText = '单次剂量或剂量率极高！立即停止操作！';
+                emotionPercent = 100;
+            } else if (doseNum > 5000 || rateNum > 1000) {
+                evalText = '🔴 危险';
+                evalColor = '#ff4444';
+                evalDescText = '剂量较高，必须采取防护措施！';
+                emotionPercent = 50;
+            } else if (doseNum > 1000 || rateNum > 100) {
+                evalText = '🔶 警告';
+                evalColor = '#ff8800';
+                evalDescText = '存在辐射风险，建议增加防护';
+                emotionPercent = 20;
+            } else if (doseNum > 100 || rateNum > 50) {
+                evalText = '⚠️ 注意';
+                evalColor = '#ffaa00';
+                evalDescText = '可接受，但仍有优化空间';
+                emotionPercent = 8;
+            } else {
+                evalText = '✅ 优秀';
+                evalColor = '#3fb950';
+                evalDescText = '符合ALARA原则，防护良好';
+                emotionPercent = 0.5;
+            }
+
+            evalEl.textContent = evalText;
+            evalEl.style.color = evalColor;
+            evalDesc.textContent = evalDescText;
+
+            // 更新人物表情 - 基于综合评分（与安全评价一致）
+            const badgeClass = updateHumanEmotion(`s${scenario}-human`, `s${scenario}-bubble`, `s${scenario}-glow`, null, emotionPercent, 'percentage');
+            const badge = document.getElementById(`s${scenario}-badge`);
+            if (badge) {
+                badge.className = 'dose-badge ' + badgeClass;
+                badge.textContent = dose + ' μSv';
+            }
+        }
+
+        // 初始化所有场景
+        function initScenarios() {
+            [1, 2, 3].forEach(s => updateScenario(s));
+        }
+
+        // 初始化
+        window.onload = function() {
+            initTimeSim();
+            initScenarios();
+        };
+    </script>
+</body>
+</html>
